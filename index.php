@@ -1,25 +1,38 @@
 <?php
+// Enable error reporting for debugging
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
+
 // Database configuration
-$db_host = '203.0.113.10';  // Change this to your MySQL server IP or hostname
-$db_user = 'client_read';               // Change this to your MySQL username
-$db_pass = 'read123';               // Change this to your MySQL password
-$db_name = 'entreprise';               // Change this to your database name
-$db_port = 3306;                          // Default MySQL port
+$db_host = '203.0.113.10';  // MySQL server IP
+$db_user = 'client_read';   // MySQL username
+$db_pass = 'read123';       // MySQL password
+$db_name = 'entreprise';    // Database name
+$db_port = 3306;            // MySQL port
+
+// Initialize variables
+$conn = null;
+$result = null;
+$connection_error = null;
 
 // Create connection
-$conn = new mysqli($db_host, $db_user, $db_pass, $db_name, $db_port);
-
-// Check connection
-if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
+try {
+    $conn = new mysqli($db_host, $db_user, $db_pass, $db_name, $db_port);
+    
+    // Check connection
+    if ($conn->connect_error) {
+        $connection_error = $conn->connect_error;
+    } else {
+        // Set charset to UTF-8
+        $conn->set_charset("utf8mb4");
+        
+        // Query to fetch data from employees table
+        $sql = "SELECT id, NOM, poste, salaire FROM eployes ORDER BY id DESC";
+        $result = $conn->query($sql);
+    }
+} catch (Exception $e) {
+    $connection_error = $e->getMessage();
 }
-
-// Set charset to UTF-8
-$conn->set_charset("utf8mb4");
-
-// Query to fetch data from employees table
-$sql = "SELECT id, NOM, poste, salaire FROM eployes ORDER BY id DESC";
-$result = $conn->query($sql);
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -500,14 +513,20 @@ $result = $conn->query($sql);
         </header>
 
         <div class="content">
-            <?php if ($conn->connect_error): ?>
+            <?php if ($connection_error): ?>
                 <div class="error">
                     <i class="fas fa-exclamation-circle"></i>
                     <div>
-                        <strong>Erreur de connexion:</strong> <?php echo $conn->connect_error; ?>
+                        <strong>Erreur de connexion:</strong> <?php echo htmlspecialchars($connection_error); ?>
+                        <br><br>
+                        <strong>Configuration actuelle:</strong><br>
+                        Serveur: <?php echo htmlspecialchars($db_host); ?><br>
+                        Base de données: <?php echo htmlspecialchars($db_name); ?><br>
+                        <br>
+                        <em>Veuillez vérifier vos identifiants de connexion dans le fichier index.php (lignes 7-11)</em>
                     </div>
                 </div>
-            <?php else: ?>
+            <?php elseif ($conn): ?>
                 <div class="success">
                     <i class="fas fa-check-circle"></i>
                     <div>
@@ -645,5 +664,7 @@ $result = $conn->query($sql);
 
 <?php
 // Close connection
-$conn->close();
+if ($conn) {
+    $conn->close();
+}
 ?>
