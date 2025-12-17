@@ -8,8 +8,7 @@
 set -e
 
 # -------- VARIABLES --------
-STATIC_IFACE="ens33"
-NAT_IFACE="ens34"
+IFACE="ens33"
 IP="10.10.0.11/19"
 GATEWAY="10.10.0.1"
 DNS1="8.8.8.8"
@@ -22,6 +21,13 @@ GITHUB_URL="https://raw.githubusercontent.com/Chahinee777/TechSolutions-LandingP
 
 NETPLAN_FILE="/etc/netplan/01-techsolutions.yaml"
 
+# -------- DISABLE CLOUD-INIT NETWORK --------
+echo "Disabling cloud-init network configuration..."
+mkdir -p /etc/cloud/cloud.cfg.d
+cat <<EOF > /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg
+network: {config: disabled}
+EOF
+
 # -------- NETWORK CONFIG --------
 echo "Configuring network (netplan)..."
 
@@ -30,7 +36,8 @@ network:
   version: 2
   renderer: networkd
   ethernets:
-    $STATIC_IFACE:
+    $IFACE:
+      dhcp4: no
       addresses:
         - $IP
       gateway4: $GATEWAY
@@ -38,8 +45,6 @@ network:
         addresses:
           - $DNS1
           - $DNS2
-    $NAT_IFACE:
-      dhcp4: true
 EOF
 
 netplan generate
@@ -48,6 +53,11 @@ netplan apply
 # -------- HOSTS FILE --------
 echo "Configuring /etc/hosts..."
 grep -q "$DOMAIN" /etc/hosts || echo "10.10.0.11   $DOMAIN" >> /etc/hosts
+
+# -------- FIREWALL --------
+echo "Disabling firewall (ufw)..."
+systemctl stop ufw || true
+systemctl disable ufw || true
 
 # -------- SYSTEM UPDATE --------
 echo "Updating system..."
