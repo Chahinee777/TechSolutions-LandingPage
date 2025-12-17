@@ -1,28 +1,62 @@
 #!/bin/bash
 # =========================================================
-# TechSolutions – Full Apache Deployment Script
+# TechSolutions – Full Web Server Deployment Script
+# Apache + PHP + Network + Hosts
 # Ubuntu Server (from scratch)
 # =========================================================
 
-# Stop script if any command fails
 set -e
 
 # -------- VARIABLES --------
-IP="10.10.0.11"
+STATIC_IFACE="ens33"
+NAT_IFACE="ens34"
+IP="10.10.0.11/19"
+GATEWAY="10.10.0.1"
+DNS1="8.8.8.8"
+DNS2="8.8.4.4"
+
 DOMAIN="techsolutions.local"
 WEBROOT="/var/www/html/techsolutions"
 SITE_CONF="techsolutions.conf"
-GITHUB_URL="https://raw.githubusercontent.com/Chahinee777/TechSolutions-LandingPage/main/TechSolutions.html"
+GITHUB_URL="https://raw.githubusercontent.com/Chahinee777/TechSolutions-LandingPage/main/TechSolutions.php"
+
+NETPLAN_FILE="/etc/netplan/01-techsolutions.yaml"
+
+# -------- NETWORK CONFIG --------
+echo "Configuring network (netplan)..."
+
+cat <<EOF > $NETPLAN_FILE
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    $STATIC_IFACE:
+      addresses:
+        - $IP
+      gateway4: $GATEWAY
+      nameservers:
+        addresses:
+          - $DNS1
+          - $DNS2
+    $NAT_IFACE:
+      dhcp4: true
+EOF
+
+netplan generate
+netplan apply
+
+# -------- HOSTS FILE --------
+echo "Configuring /etc/hosts..."
+grep -q "$DOMAIN" /etc/hosts || echo "10.10.0.11   $DOMAIN" >> /etc/hosts
 
 # -------- SYSTEM UPDATE --------
 echo "Updating system..."
 apt update -y
 
-# -------- APACHE INSTALLATION --------
-echo "Installing Apache..."
-apt install apache2 -y
+# -------- APACHE & PHP --------
+echo "Installing Apache and PHP..."
+apt install apache2 php libapache2-mod-php php-cli -y
 
-# Enable Apache at boot and start it now
 systemctl enable apache2
 systemctl start apache2
 
@@ -31,8 +65,8 @@ echo "Creating website directory..."
 mkdir -p $WEBROOT
 
 # -------- DOWNLOAD WEBSITE --------
-echo "Downloading TechSolutions HTML file..."
-wget $GITHUB_URL -O $WEBROOT/index.html
+echo "Downloading website..."
+wget $GITHUB_URL -O $WEBROOT/index.php
 
 # -------- PERMISSIONS --------
 echo "Setting permissions..."
@@ -41,8 +75,9 @@ chmod -R 755 $WEBROOT
 
 # -------- APACHE VIRTUAL HOST --------
 echo "Creating Apache VirtualHost..."
+
 cat <<EOF > /etc/apache2/sites-available/$SITE_CONF
-<VirtualHost $IP:80>
+<VirtualHost 10.10.0.11:80>
     ServerName $DOMAIN
     DocumentRoot $WEBROOT
 
@@ -57,21 +92,15 @@ cat <<EOF > /etc/apache2/sites-available/$SITE_CONF
 EOF
 
 # -------- ENABLE SITE --------
-echo "Disabling default site..."
 a2dissite 000-default.conf
-
-echo "Enabling TechSolutions site..."
 a2ensite $SITE_CONF
 
-# -------- APACHE CHECK --------
-echo "Checking Apache configuration..."
 apache2ctl configtest
-
-# -------- RESTART APACHE --------
-echo "Restarting Apache..."
 systemctl restart apache2
 
 # -------- DONE --------
-echo "Deployment completed!"
-echo "Access via: http://$IP"
-echo "Or: http://$DOMAIN (hosts file required)"
+echo "========================================="
+echo " TechSolutions deployment completed!"
+echo " IP      : http://10.10.0.11"
+echo " Domain  : http://$DOMAIN"
+echo "========================================="
